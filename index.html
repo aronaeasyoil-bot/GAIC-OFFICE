@@ -4,11 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GAIC Office</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="GAIC Office">
+<meta property="og:description" content="Gulf Africa Investment Chamber. Espace de travail réservé aux membres du bureau.">
+<meta property="og:image" content="https://raw.githubusercontent.com/aronaeasyoil-bot/GAIC-OFFICE/main/apercu.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1000">
+<meta property="og:image:height" content="1000">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#071327">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GAIC Office">
-<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/app.webmanifest">
+<link rel="icon" href="/icon.png?v=2"><link rel="apple-touch-icon" href="/icon.png?v=2"><link rel="manifest" href="/app.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@110,600..800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -58,16 +66,16 @@ a{color:inherit}
 </style>
 <style>
 #gate{position:fixed;inset:0;z-index:90;background:var(--bg);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);overflow:auto}#gate[hidden]{display:none}
-.gl{background:#e3b34a;color:#0a1426;padding:clamp(24px,5vw,64px);display:flex;flex-direction:column;justify-content:space-between;gap:30px;overflow:hidden}
+.gl{background:#0b0a09;color:#fff;display:flex;flex-direction:column;overflow:hidden}.gl>div{padding:clamp(18px,3vw,40px)}.gl img{flex:1;min-height:0;width:100%;object-fit:cover}
 .gl b{font:800 clamp(34px,5.4vw,68px)/1 "Archivo",sans-serif}.gl svg{width:100%;height:auto}.gl p{margin:14px 0 0;font-size:17px;max-width:34ch}
 .gr{display:grid;place-items:center;padding:28px 20px}.gr form{width:min(400px,100%);display:grid;gap:14px}.gr h1{font-size:30px}.gr p{margin:0;color:var(--mute)}#gE{color:var(--bad);font-weight:600;min-height:1.4em}
-@media(max-width:800px){#gate{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.gl{padding:30px 22px 0;gap:14px}.gr{place-items:start center}}
+@media(max-width:800px){#gate{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.gl img{flex:none;aspect-ratio:1.15}.gl p{margin-top:6px;font-size:15px}.gr{place-items:start center}}
 </style>
-<div id="gate" hidden><div class="gl"><div><b>GAIC Office</b><p>Gulf Africa Investment Chamber, Abu Dhabi</p></div><svg viewBox="0 0 600 190" aria-hidden="true"><path d="M20 170C120 10 480 10 580 170" fill="none" stroke="#0a1426" stroke-width="16"/><path d="M110 170V82M205 170V49M300 170V41M395 170V49M490 170V82" stroke="#0a1426" stroke-width="8"/><path d="M0 178h600" stroke="#0a1426" stroke-width="18"/></svg></div>
+<div id="gate" hidden><div class="gl"><div><b>GAIC Office</b><p>Gulf Africa Investment Chamber, Abu Dhabi</p></div><img id="gCover" alt="Sceau de la Gulf Africa Investment Chamber entouré de mains d’Afrique et du Golfe"></div>
 <div class="gr"><form id="gForm"><h1 id="gT">Entrer dans le bureau</h1><p id="gP"></p><label class="f">E-mail<input class="in" id="gMail" type="email" autocomplete="username" required></label><label class="f">Mot de passe<input class="in" id="gPw" type="password" required></label><p id="gH" class="meta" hidden>10 caractères au minimum.</p><button class="btn acc" id="gB" style="justify-content:center">Entrer</button><p id="gE" role="alert"></p></form></div></div>
 <div class="app" id="app" hidden>
 <nav class="rail" id="rail" aria-label="Main">
-  <div class="logo"><span id="brand" style="flex:none;display:grid"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M3 25C8 9 26 9 31 25" fill="none" stroke="#e3b34a" stroke-width="3" stroke-linecap="round"/><path d="M10 25v-8M17 25V13.5M24 25v-8" stroke="#e3b34a" stroke-width="2" stroke-linecap="round"/><path d="M2 29h30" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span><span>GAIC <span style="font-weight:600;opacity:.8">Office</span></span></div>
+  <div class="logo"><span id="brand" style="flex:none;display:grid"><img src="/icon.png?v=2" alt="" width="46" height="46" style="border-radius:50%"></span><span>GAIC <span style="font-weight:600;opacity:.8">Office</span></span></div>
   <a href="#home" data-v="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Tableau de bord</a>
   <a href="#inbox" data-v="inbox"><svg viewBox="0 0 24 24"><path d="M4 4h16v12h-5l-3 3-3-3H4z"/></svg>À traiter<span class="b" id="bInbox" hidden></span></a>
   <a href="#chat-general" data-v="chat"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.7 7.1L4 20l1-4.5A8 8 0 1121 12z"/></svg>Discussion<span class="b" id="bChat" hidden></span></a>
@@ -229,7 +237,7 @@ a.card:hover{border-color:var(--acc);transform:translateY(-1px)}
 <div class="toast" id="toast"></div>
 <div class="rd" id="rd" role="dialog" aria-label="Document reader"><div class="rh"><b id="rdT"></b><button data-z="-1" aria-label="Zoom out">−</button><button data-z="1" aria-label="Zoom in">+</button><button id="rdX" aria-label="Close">✕</button></div><div class="pdfv" id="rdB"></div></div>
 
-<script src="/lib/purify.min.js"></script><script src="/lib/geo.js"></script>
+<script src="/lib/purify.min.js"></script><script src="/lib/geo.js"></script><script src="/lib/couverture.js"></script>
 <script>
 {
 /* ---------- state ---------- */
@@ -680,6 +688,7 @@ function onSnap(c,s){
 assets={upload:f=>f.size>24*1048576?Promise.reject(new Error("Le fichier dépasse 24 Mo")):call("upload",null,f)};
 /* mot de passe : transformé dans le navigateur, il ne quitte jamais l’appareil */
 async function keyOf(mail,pw){const e=new TextEncoder(),k=await crypto.subtle.importKey("raw",e.encode(pw.normalize("NFKC")),"PBKDF2",false,["deriveBits"]);return [...new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",iterations:600000,salt:e.encode("gaic-office:"+mail.trim().toLowerCase())},k,256))].map(x=>x.toString(16).padStart(2,"0")).join("")}
+$("gCover").src=window.COVER||"/icon.png?v=2";
 let inv="";
 function gate(mode,d){
   $("app").hidden=true;$("gate").hidden=false;const j=mode==="join";
