@@ -106,6 +106,32 @@ async function api(req, env, url) {
     await env.DB.prepare("DELETE FROM sessions WHERE seat=?").bind(r.seat).run();
     return J({ ok: 1 }, 200, await open(env, r.seat));
   }
+  if (p === "register" && post) {
+    const { name, title, email, key } = await req.json(), e = String(email || "").trim().toLowerCase(), n = String(name || "").replace(/\s+/g, " ").trim().slice(0, 80), k = "r:" + ip;
+    const st = await env.DB.prepare("SELECT data FROM docs WHERE c='settings' AND id='signup'").first();
+    if (st && JSON.parse(st.data).open === false) return bad("Les inscriptions sont fermées. Contactez le président.", 403);
+    if (n.length < 3) return bad("Indiquez votre nom complet.");
+    if (e.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || !/^[a-f0-9]{64}$/.test(key)) return bad("E-mail invalide.");
+    if (await throttled(env, k)) return bad("Trop d’essais. Réessayez dans 15 minutes.", 429);
+    await env.DB.prepare("INSERT INTO tries(k,at) VALUES(?,?)").bind(k, Date.now()).run();
+    if (await env.DB.prepare("SELECT 1 FROM users WHERE email=?").bind(e).first()) return bad("Cet e-mail a déjà un accès. Utilisez « Se connecter ».", 409);
+    const ms = (await env.DB.prepare("SELECT d.id,d.data,u.pw,u.inv,u.off FROM docs d LEFT JOIN users u ON u.seat=d.id WHERE d.c='members'").all()).results.map(r => ({ ...r, d: JSON.parse(r.data) }));
+    if (ms.length >= 200) return bad("Le bureau est complet. Contactez le président.", 403);
+    const w = x => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z]+/).filter(y => y.length > 2), mine = w(n);
+    const eh = await sha(e), same = m => w(m.d.label).filter(y => mine.includes(y)).length >= 2;
+    /* une place déjà prévue et encore libre est reprise ; une place occupée ou de direction ne l’est que si son e-mail a été réservé */
+    const seat = ms.find(m => same(m) && !m.off && ((m.d.reserved || []).includes(eh) || (!m.pw && ["editor", "viewer"].includes(m.d.role))));
+    if (!seat && ms.some(m => same(m) && m.pw && !m.d.reserved && ["admin", "director"].includes(m.d.role))) return bad("Ce nom est celui d’un membre de la direction qui a déjà son accès. Utilisez « Se connecter ».", 409);
+    const s = seat ? seat.id : "m" + rnd(6), salt = rnd(16), pw = await hashPw(key, salt), now = Date.now();
+    const o = seat ? { ...seat.d, title: seat.d.title || String(title || "").trim().slice(0, 80), self: now } : { id: s, label: n, title: String(title || "").trim().slice(0, 80), role: "editor", color: ["#2f6fd0", "#1f8f6b", "#c0623a", "#8a5bd6", "#1a8aa6", "#b04a78"][ms.length % 6], self: now };
+    delete o.reserved;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users(seat,email,salt,pw,off) VALUES(?1,?2,?3,?4,0) ON CONFLICT(seat) DO UPDATE SET email=?2,salt=?3,pw=?4,inv=NULL,invexp=NULL").bind(s, e, salt, pw),
+      env.DB.prepare("DELETE FROM sessions WHERE seat=?").bind(s),
+      write(env, "members", s, o, s)
+    ]);
+    return J({ ok: 1 }, 200, await open(env, s));
+  }
   if (p === "logout" && post) {
     const t = /gs=([a-f0-9]{64})/.exec(req.headers.get("cookie") || "")?.[1];
     if (t) await env.DB.prepare("DELETE FROM sessions WHERE h=?").bind(await sha(t)).run();

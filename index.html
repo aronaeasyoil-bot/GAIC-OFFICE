@@ -68,11 +68,11 @@ a{color:inherit}
 #gate{position:fixed;inset:0;z-index:90;background:var(--bg);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);overflow:auto}#gate[hidden]{display:none}
 .gl{background:#0b0a09;color:#fff;display:flex;flex-direction:column;overflow:hidden}.gl>div{padding:clamp(18px,3vw,40px)}.gl img{flex:1;min-height:0;width:100%;object-fit:cover}
 .gl b{font:800 clamp(34px,5.4vw,68px)/1 "Archivo",sans-serif}.gl svg{width:100%;height:auto}.gl p{margin:14px 0 0;font-size:17px;max-width:34ch}
-.gr{display:grid;place-items:center;padding:28px 20px}.gr form{width:min(400px,100%);display:grid;gap:14px}.gr h1{font-size:30px}.gr p{margin:0;color:var(--mute)}#gE{color:var(--bad);font-weight:600;min-height:1.4em}
+.gr{display:grid;place-items:center;padding:28px 20px}.gr form{width:min(400px,100%);display:grid;gap:14px}.gr h1{font-size:30px}.gr p{margin:0;color:var(--mute)}#gE{color:var(--bad);font-weight:600;min-height:1.4em}#gForm [hidden]{display:none!important}
 @media(max-width:800px){#gate{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.gl img{flex:none;aspect-ratio:1.15}.gl p{margin-top:6px;font-size:15px}.gr{place-items:start center}}
 </style>
 <div id="gate" hidden><div class="gl"><div><b>GAIC Office</b><p>Gulf Africa Investment Chamber, Abu Dhabi</p></div><img id="gCover" alt="Sceau de la Gulf Africa Investment Chamber entouré de mains d’Afrique et du Golfe"></div>
-<div class="gr"><form id="gForm"><h1 id="gT">Entrer dans le bureau</h1><p id="gP"></p><label class="f">E-mail<input class="in" id="gMail" type="email" autocomplete="username" required></label><label class="f">Mot de passe<input class="in" id="gPw" type="password" required></label><p id="gH" class="meta" hidden>10 caractères au minimum.</p><button class="btn acc" id="gB" style="justify-content:center">Entrer</button><p id="gE" role="alert"></p></form></div></div>
+<div class="gr"><form id="gForm"><h1 id="gT">Entrer dans le bureau</h1><p id="gP"></p><label class="f" id="gNa" hidden>Nom complet<input class="in" id="gName" autocomplete="name" maxlength="80"></label><label class="f" id="gFa" hidden>Fonction (facultatif)<input class="in" id="gFn" autocomplete="organization-title" maxlength="80"></label><label class="f">E-mail<input class="in" id="gMail" type="email" autocomplete="username" required></label><label class="f">Mot de passe<input class="in" id="gPw" type="password" required></label><p id="gH" class="meta" hidden>10 caractères au minimum.</p><button class="btn acc" id="gB" style="justify-content:center">Entrer</button><p id="gE" role="alert"></p><div id="gSw" style="border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px"><p id="gQ"></p><button type="button" class="btn gh" id="gS" style="justify-content:center"></button></div></form></div></div>
 <div class="app" id="app" hidden>
 <nav class="rail" id="rail" aria-label="Main">
   <div class="logo"><span id="brand" style="flex:none;display:grid"><img src="/icon.png?v=2" alt="" width="46" height="46" style="border-radius:50%"></span><span>GAIC <span style="font-weight:600;opacity:.8">Office</span></span></div>
@@ -314,6 +314,7 @@ function inboxItems(){
   const seen=+ls.get("gaic-seen-m")||0,tagged=new RegExp("@("+nm(me).replace(/^S\.E\. /,"").split(/\s+/).map(w=>w.replace(/[^\p{L}-]/gu,"")).filter(w=>w.length>2).join("|")+")","iu");
   S.messages.filter(x=>x.by!==me&&x.at>seen&&tagged.test(x.text)).forEach(x=>out.push({k:"men",at:x.at,t:`${nm(x.by)} vous a cité`,s:x.text.slice(0,120),l:"#chat-"+x.ch}));
   if(canLead())S.corrections.filter(c=>c.status==="proposed").forEach(c=>out.push({k:"cor",at:c.at||0,t:`Décision attendue : ${c.issue}`,s:(dos(c.dossier)?.title)||"",l:"#dossier-"+c.dossier}));
+  if(isOwner)S.members.filter(m=>m.self>seen&&m.id!==me).forEach(m=>out.push({k:"seat",at:m.self,t:`${m.label} a rejoint le bureau`,s:m.title||"",l:"#team"}));
   if(canLead())S.registry.filter(r=>r.status==="new").forEach(r=>out.push({k:"reg",at:r.at||0,t:`Candidature à étudier : ${r.name}`,s:[r.type,r.country].filter(Boolean).join(" · "),l:"#registry"}));
   return out.sort((a,b)=>b.at-a.at);
 }
@@ -543,8 +544,9 @@ document.querySelectorAll("#rd [data-z]").forEach(b=>b.addEventListener("click",
 
 function loadJs(src){return new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>ko(new Error("Chargement impossible"));document.head.appendChild(s)})}
 /* team, activity, partner */
+const signOpen=()=>S.settings.find(x=>x.id==="signup")?.open!==false;
 function vTeam(){
-  return `<div class="h"><div><h1>Équipe</h1><p>Chacun entre avec son e-mail et son mot de passe. Personne ne peut écrire au nom d’un autre.</p></div>${isOwner?'<div class="row"><label class="btn gh" style="cursor:pointer">Mettre le logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-a="logo"></label><button class="btn acc" data-a="newSeat">Ajouter un membre</button></div>':""}</div>
+  return `<div class="h"><div><h1>Équipe</h1><p>Chacun entre avec son e-mail et son mot de passe. Personne ne peut écrire au nom d’un autre.</p></div>${isOwner?'<div class="row"><button class="btn gh" data-a="signup">'+(signOpen()?"Fermer les inscriptions":"Ouvrir les inscriptions")+'</button><label class="btn gh" style="cursor:pointer">Mettre le logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-a="logo"></label><button class="btn acc" data-a="newSeat">Ajouter un membre</button></div>':""}</div>
   <div class="grid">${S.members.map(m=>{const open=S.tasks.filter(t=>t.assignee===m.id&&t.status!=="done").length,on=peers.some(p=>p.state?.member===m.id),inn=joined.includes(m.id);return `<div class="card"><div class="row">${av(m.id,48)}<div style="flex:1"><h3 style="font-size:17px">${esc(nm(m.id))}${m.id===meId?' <span class="meta">(vous)</span>':""}</h3><div class="meta">${esc(m.title||"")}</div></div>${on?tag("done","En ligne"):inn?"":tag("draft","Pas encore entré")}</div><div class="row meta" style="margin-top:14px;justify-content:space-between"><span>${open} tâche${open>1?"s":""} ouverte${open>1?"s":""}</span>${isOwner&&m.id!==meId?`<select class="in" style="width:auto;min-height:38px;padding:3px 8px;font-size:14px" data-a="role" data-id="${esc(m.id)}" aria-label="Droits">${Object.keys(ROLES).map(r=>`<option value="${r}"${m.role===r?" selected":""}>${ROLES[r]}</option>`).join("")}</select>`:`<span>${ROLES[m.role]||"Membre"}</span>`}</div>${isOwner?`<div class="row" style="margin-top:12px"><button class="btn sm ${inn?"gh":"acc"}" data-a="invite" data-id="${esc(m.id)}">${inn?"Nouveau mot de passe":"Lien d’invitation"}</button><button class="btn sm gh" data-a="editSeat" data-id="${esc(m.id)}">Modifier</button>${inn&&m.id!==meId?`<button class="btn sm gh" data-a="offSeat" data-id="${esc(m.id)}">Fermer l’accès</button>`:""}</div>`:""}</div>`}).join("")}</div>`}
 function vActivity(){return `<div class="h"><div><h1>Journal</h1><p>Qui a fait quoi, et quand.</p></div></div><div class="card">${[...S.activity].sort((a,b)=>b.at-a.at).slice(0,200).map(actRow).join("")||'<p class="empty">Rien pour le moment.</p>'}</div>`}
 function vPartner(pid){
@@ -596,6 +598,7 @@ document.addEventListener("click",async e=>{
   if(a==="newProject")modal(`<h2 style="margin-bottom:16px">Nouveau projet</h2><form class="form"><label class="f w">Nom<input name="name" required></label><label class="f">Porteur du projet<input name="client" required></label><label class="f">Pays<select name="country">${opt(LANDS(),t.dataset.c||"Sénégal")}</select></label><label class="f">Secteur<input name="sector"></label><label class="f">Année<input name="year" type="number" value="${new Date().getFullYear()}"></label><label class="f w">Résumé<textarea name="summary" class="in" rows="2"></textarea></label><div class="row w" style="justify-content:flex-end"><button type="button" class="btn gh" data-close>Annuler</button><button class="btn acc">Créer</button></div></form>`,async v=>{const p={id:uid("p"),...v,year:+v.year||new Date().getFullYear(),status:"prep",rank:S.projects.length+1,color:COLORS[S.projects.length%COLORS.length]};await put("projects",p);act(`a créé le projet « ${p.name} »`,"#project-"+p.id);location.hash="project-"+p.id});
   if(a==="newDossier")modal(`<h2 style="margin-bottom:16px">Nouveau dossier</h2><form class="form"><label class="f w">Titre<input name="title" required></label><label class="f">Numéro<input name="code" placeholder="011"></label><label class="f">Référence<input name="ref"></label><label class="f">Responsable<select name="owner">${opt(S.members.map(m=>[m.id,nm(m.id)]),meId)}</select></label><label class="f">Échéance<input type="date" name="due"></label><div class="row w" style="justify-content:flex-end"><button type="button" class="btn gh" data-close>Annuler</button><button class="btn acc">Ajouter</button></div></form>`,async v=>{const d={id:uid("d"),project:t.dataset.p,...v,code:v.code||"—",ref:v.ref||"—",status:"draft"};await put("dossiers",d);act(`a ouvert le dossier « ${d.title} »`,"#dossier-"+d.id)});
   if(a==="newSeat")modal(`<h2 style="margin-bottom:16px">Ajouter un siège</h2><p class="meta">Créez ensuite son lien d’invitation et envoyez-le-lui.</p><form class="form"><label class="f w">Nom complet<input name="label" required></label><label class="f">Fonction<input name="title"></label><label class="f">Droits<select name="role">${opt(Object.entries(ROLES),"editor")}</select></label><div class="row w" style="justify-content:flex-end"><button type="button" class="btn gh" data-close>Annuler</button><button class="btn acc">Ajouter</button></div></form>`,async v=>{await put("members",{id:uid("m"),...v,color:COLORS[S.members.length%COLORS.length]});toast("Siège ajouté")});
+  if(a==="signup"){const o=!signOpen();await put("settings",{id:"signup",open:o});render();toast(o?"Le lien du bureau permet de s’inscrire":"Inscriptions fermées, les membres gardent leur accès")}
   if(a==="invite"||a==="plink"){try{const r=await call(a==="invite"?"seat":"share",a==="invite"?{seat:id}:{file:id});let ok=false;try{await navigator.clipboard.writeText(r.url);ok=true}catch(_){}
     modal(`<h2>${a==="invite"?"Invitation pour "+esc(nm(id)):"Lien partenaire"}</h2><p class="meta" style="margin:8px 0 14px">${a==="invite"?"Envoyez ce lien à cette personne seulement. Elle choisit son e-mail et son mot de passe. Il sert une seule fois et expire dans 7 jours.":"Ce lien ouvre uniquement ce document, sans accès au bureau. Il reste actif tant que le document est marqué comme final."}</p><input class="in" readonly value="${esc(r.url)}" id="lnk" aria-label="Lien"><div class="row" style="margin-top:14px;justify-content:flex-end">${a==="plink"?`<button class="btn gh" data-a="unlink" data-id="${esc(id)}">Désactiver le lien</button>`:""}<button class="btn acc" data-close>${ok?"Copié, fermer":"Fermer"}</button></div>`);$("lnk").select()}catch(err){toast(err.message)}}
   if(a==="unlink"){try{await call("share",{file:id,off:1});closeModal();toast("Lien désactivé")}catch(err){toast(err.message)}}
@@ -671,11 +674,11 @@ async function tick(){
   try{let more=true;while(more){const r=await call("sync",{since,view:route()});more=r.docs.length>=1500;
     const ch=new Set();r.docs.forEach(x=>{(ALL[x.c]??={})[x.d.id]=x;ch.add(x.c);since=Math.max(since,x.seq)});
     const roleWas=isOwner;meId=myUid=r.me;isOwner=r.role==="admin";const jw=joined.join();joined=r.joined;peers=r.peers;
-    if(!db){db=store;live=true;$("gate").hidden=true;$("app").hidden=false;C.forEach(c=>db.collection(c).onSnapshot(s=>onSnap(c,s)));render()}
+    if(!db){db=store;live=true;ls.set("gaic-in",1);$("gate").hidden=true;$("app").hidden=false;C.forEach(c=>db.collection(c).onSnapshot(s=>onSnap(c,s)));render()}
     else LS.forEach(([p,f])=>{const a=p.split("/");if(ch.has(a[0]==="signed"?a[2]:a[0]))f(snapOf(p))});
     if(roleWas!==isOwner||jw!==joined.join())schedule();peersBar();here()}
     $("conn").textContent="En direct avec le bureau";
-  }catch(e){if(e.status===401)gate("login");else $("conn").textContent="Hors ligne, nouvel essai…"}
+  }catch(e){if(e.status===401)gate(ls.get("gaic-in")?"login":"ask");else $("conn").textContent="Hors ligne, nouvel essai…"}
   busySync=false;if(again){again=false;tick()}
 }
 function onSnap(c,s){
@@ -691,13 +694,14 @@ async function keyOf(mail,pw){const e=new TextEncoder(),k=await crypto.subtle.im
 $("gCover").src=window.COVER||"/icon.png?v=2";
 let inv="";
 function gate(mode,d){
-  $("app").hidden=true;$("gate").hidden=false;const j=mode==="join";
-  $("gT").textContent=j?`Bienvenue, ${d.name}`:"Entrer dans le bureau";$("gP").textContent=j?`${d.title?d.title+". ":""}Choisissez votre e-mail et votre mot de passe.`:"Réservé aux membres du bureau.";
-  $("gB").textContent=j?"Créer mon accès":"Entrer";$("gPw").autocomplete=j?"new-password":"current-password";$("gPw").minLength=j?10:1;$("gH").hidden=!j;$("gE").textContent="";if(d?.email)$("gMail").value=d.email;$("gForm").dataset.m=mode;
+  $("app").hidden=true;$("gate").hidden=false;const q=mode==="ask",n=mode==="join",j=n||q;["gNa","gFa"].forEach(i=>$(i).hidden=!q);$("gName").required=q;$("gSw").hidden=n;$("gQ").textContent=q?"Vous avez déjà un accès ?":"Première visite ?";$("gS").textContent=q?"Se connecter":"S’inscrire";
+  $("gT").textContent=n?`Bienvenue, ${d.name}`:q?"S’inscrire":"Entrer dans le bureau";$("gP").textContent=q?"Vous entrez dans le bureau juste après.":n?`${d.title?d.title+". ":""}Choisissez votre e-mail et votre mot de passe.`:"Réservé aux membres du bureau.";
+  $("gB").textContent=q?"S’inscrire et entrer":n?"Créer mon accès":"Entrer";$("gPw").autocomplete=j?"new-password":"current-password";$("gPw").minLength=j?10:1;$("gH").hidden=!j;$("gE").textContent="";if(d?.email)$("gMail").value=d.email;$("gForm").dataset.m=mode;
 }
+$("gS").addEventListener("click",()=>gate($("gForm").dataset.m==="ask"?"login":"ask"));
 $("gForm").addEventListener("submit",async e=>{
-  e.preventDefault();const b=$("gB"),m=$("gMail").value,j=$("gForm").dataset.m==="join",t=b.textContent;b.disabled=true;b.textContent="Un instant…";$("gE").textContent="";
-  try{const key=await keyOf(m,$("gPw").value);await call(j?"join":"login",j?{token:inv,email:m,key}:{email:m,key});$("gPw").value="";if(j)history.replaceState(null,"","/");await tick()}catch(err){$("gE").textContent=err.message}
+  e.preventDefault();const b=$("gB"),m=$("gMail").value,md=$("gForm").dataset.m,j=md==="join",t=b.textContent;b.disabled=true;b.textContent="Un instant…";$("gE").textContent="";
+  try{const key=await keyOf(m,$("gPw").value);await call(j?"join":md==="ask"?"register":"login",j?{token:inv,email:m,key}:md==="ask"?{name:$("gName").value,title:$("gFn").value,email:m,key}:{email:m,key});$("gPw").value="";if(j)history.replaceState(null,"","/");await tick()}catch(err){$("gE").textContent=err.message}
   b.disabled=false;b.textContent=t;
 });
 const invited=()=>/^#invitation-([a-f0-9]{40})$/.exec(location.hash)?.[1];
