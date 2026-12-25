@@ -73,6 +73,13 @@ a{color:inherit}
 </style>
 <div id="gate" hidden><div class="gl"><div><b>GAIC Office</b><p>Gulf Africa Investment Chamber, Abu Dhabi</p></div><img id="gCover" alt="Sceau de la Gulf Africa Investment Chamber entouré de mains d’Afrique et du Golfe"></div>
 <div class="gr"><form id="gForm"><h1 id="gT">Entrer dans le bureau</h1><p id="gP"></p><label class="f" id="gNa" hidden>Nom complet<input class="in" id="gName" autocomplete="name" maxlength="80"></label><label class="f" id="gFa" hidden>Fonction (facultatif)<input class="in" id="gFn" autocomplete="organization-title" maxlength="80"></label><label class="f">E-mail<input class="in" id="gMail" type="email" autocomplete="username" required></label><label class="f">Mot de passe<input class="in" id="gPw" type="password" required></label><p id="gH" class="meta" hidden>10 caractères au minimum.</p><button class="btn acc" id="gB" style="justify-content:center">Entrer</button><p id="gE" role="alert"></p><div id="gSw" style="border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px"><p id="gQ"></p><button type="button" class="btn gh" id="gS" style="justify-content:center"></button></div></form></div></div>
+<style>#tour{position:fixed;inset:0;z-index:95}#tour[hidden],#tour [hidden]{display:none!important}
+#tuO{position:absolute;border-radius:14px;outline:3px solid var(--acc);box-shadow:0 0 0 9999px rgba(3,8,18,.78);pointer-events:none}
+#tuC{position:absolute;width:min(370px,calc(100vw - 24px));background:#fff;color:#0a1426;border-radius:16px;padding:18px 20px}
+#tuC h2{font-size:21px;margin:4px 0 8px;color:#0a1426}#tuC p{margin:0;font-size:16px;line-height:1.5}#tuN{font-size:14px;color:#47566f;font-weight:600}
+.tuR{display:flex;align-items:center;gap:10px;margin-top:16px}.tuR button{font:700 15px "Archivo",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;cursor:pointer;background:none;color:#0a1426}
+#tuB{border:1.5px solid #b9c4d6}#tuF{background:#e3b34a;margin-left:auto}#tuX{padding:0 4px;color:#47566f}.tuR button:focus-visible{outline:3px solid #2f6fd0;outline-offset:2px}</style>
+<div id="tour" hidden><div id="tuO"></div><div id="tuC" role="dialog" aria-modal="true" aria-labelledby="tuH" aria-describedby="tuP"><span id="tuN"></span><h2 id="tuH"></h2><p id="tuP"></p><div class="tuR"><button id="tuX">Quitter</button><button id="tuB">Précédent</button><button id="tuF">Suivant</button></div></div></div>
 <div class="app" id="app" hidden>
 <nav class="rail" id="rail" aria-label="Main">
   <div class="logo"><span id="brand" style="flex:none;display:grid"><img src="/icon.png?v=2" alt="" width="46" height="46" style="border-radius:50%"></span><span>GAIC <span style="font-weight:600;opacity:.8">Office</span></span></div>
@@ -92,7 +99,7 @@ a{color:inherit}
   <a href="#team" data-v="team"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.6c2.6.2 4.6 1.9 5.3 4.9"/></svg>Équipe</a>
   <a href="#activity" data-v="activity"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Journal</a>
   <a href="#partner" data-v="partner"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Documents finaux</a>
-  <div class="foot"><div id="conn">Connexion…</div><button class="btn sm gh" data-a="logout" style="margin-top:10px">Se déconnecter</button></div>
+  <div class="foot"><div id="conn">Connexion…</div><button class="btn sm gh" data-a="tour" style="margin:10px 8px 0 0">Visite guidée</button><button class="btn sm gh" data-a="logout" style="margin-top:10px">Se déconnecter</button></div>
 </nav>
 <header class="bar">
   <button class="ib menu" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -598,6 +605,7 @@ document.addEventListener("click",async e=>{
   if(a==="newProject")modal(`<h2 style="margin-bottom:16px">Nouveau projet</h2><form class="form"><label class="f w">Nom<input name="name" required></label><label class="f">Porteur du projet<input name="client" required></label><label class="f">Pays<select name="country">${opt(LANDS(),t.dataset.c||"Sénégal")}</select></label><label class="f">Secteur<input name="sector"></label><label class="f">Année<input name="year" type="number" value="${new Date().getFullYear()}"></label><label class="f w">Résumé<textarea name="summary" class="in" rows="2"></textarea></label><div class="row w" style="justify-content:flex-end"><button type="button" class="btn gh" data-close>Annuler</button><button class="btn acc">Créer</button></div></form>`,async v=>{const p={id:uid("p"),...v,year:+v.year||new Date().getFullYear(),status:"prep",rank:S.projects.length+1,color:COLORS[S.projects.length%COLORS.length]};await put("projects",p);act(`a créé le projet « ${p.name} »`,"#project-"+p.id);location.hash="project-"+p.id});
   if(a==="newDossier")modal(`<h2 style="margin-bottom:16px">Nouveau dossier</h2><form class="form"><label class="f w">Titre<input name="title" required></label><label class="f">Numéro<input name="code" placeholder="011"></label><label class="f">Référence<input name="ref"></label><label class="f">Responsable<select name="owner">${opt(S.members.map(m=>[m.id,nm(m.id)]),meId)}</select></label><label class="f">Échéance<input type="date" name="due"></label><div class="row w" style="justify-content:flex-end"><button type="button" class="btn gh" data-close>Annuler</button><button class="btn acc">Ajouter</button></div></form>`,async v=>{const d={id:uid("d"),project:t.dataset.p,...v,code:v.code||"—",ref:v.ref||"—",status:"draft"};await put("dossiers",d);act(`a ouvert le dossier « ${d.title} »`,"#dossier-"+d.id)});
   if(a==="newSeat")modal(`<h2 style="margin-bottom:16px">Ajouter un siège</h2><p class="meta">Créez ensuite son lien d’invitation et envoyez-le-lui.</p><form class="form"><label class="f w">Nom complet<input name="label" required></label><label class="f">Fonction<input name="title"></label><label class="f">Droits<select name="role">${opt(Object.entries(ROLES),"editor")}</select></label><div class="row w" style="justify-content:flex-end"><button type="button" class="btn gh" data-close>Annuler</button><button class="btn acc">Ajouter</button></div></form>`,async v=>{await put("members",{id:uid("m"),...v,color:COLORS[S.members.length%COLORS.length]});toast("Siège ajouté")});
+  if(a==="tour")tourStart();
   if(a==="signup"){const o=!signOpen();await put("settings",{id:"signup",open:o});render();toast(o?"Le lien du bureau permet de s’inscrire":"Inscriptions fermées, les membres gardent leur accès")}
   if(a==="invite"||a==="plink"){try{const r=await call(a==="invite"?"seat":"share",a==="invite"?{seat:id}:{file:id});let ok=false;try{await navigator.clipboard.writeText(r.url);ok=true}catch(_){}
     modal(`<h2>${a==="invite"?"Invitation pour "+esc(nm(id)):"Lien partenaire"}</h2><p class="meta" style="margin:8px 0 14px">${a==="invite"?"Envoyez ce lien à cette personne seulement. Elle choisit son e-mail et son mot de passe. Il sert une seule fois et expire dans 7 jours.":"Ce lien ouvre uniquement ce document, sans accès au bureau. Il reste actif tant que le document est marqué comme final."}</p><input class="in" readonly value="${esc(r.url)}" id="lnk" aria-label="Lien"><div class="row" style="margin-top:14px;justify-content:flex-end">${a==="plink"?`<button class="btn gh" data-a="unlink" data-id="${esc(id)}">Désactiver le lien</button>`:""}<button class="btn acc" data-close>${ok?"Copié, fermer":"Fermer"}</button></div>`);$("lnk").select()}catch(err){toast(err.message)}}
@@ -692,6 +700,49 @@ assets={upload:f=>f.size>24*1048576?Promise.reject(new Error("Le fichier dépass
 /* mot de passe : transformé dans le navigateur, il ne quitte jamais l’appareil */
 async function keyOf(mail,pw){const e=new TextEncoder(),k=await crypto.subtle.importKey("raw",e.encode(pw.normalize("NFKC")),"PBKDF2",false,["deriveBits"]);return [...new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",iterations:600000,salt:e.encode("gaic-office:"+mail.trim().toLowerCase())},k,256))].map(x=>x.toString(16).padStart(2,"0")).join("")}
 $("gCover").src=window.COVER||"/icon.png?v=2";
+/* ---------- visite guidée : montre les vrais écrans, sans rien modifier ---------- */
+let tourOn=false,tourI=0,tourT=0,tourL=[];
+function tourSteps(){
+  const d=S.dossiers.find(x=>x.id==="d-l-min")||S.dossiers.find(x=>S.files.some(f=>f.dossier===x.id))||S.dossiers[0],p=d&&proj(d.project),D=d?"dossier-"+d.id:"home",lead=canLead(),ed=canEdit();
+  return [
+    {h:`Bienvenue, ${nm(meId)}`,p:"Cette visite vous montre comment suivre un dossier et donner votre avis. Rien n’est modifié pendant la visite.",r:"home"},
+    {h:"Ce qui vous attend",p:"Touchez la cloche pour voir vos tâches, les ordres reçus et les messages où l’on vous cite. Un point jaune signale du nouveau.",r:"home",s:'a.ib[href="#inbox"]'},
+    p&&{h:"Les projets",p:`Tout est classé projet par projet. Ouvrez un projet, par exemple « ${p.name} », pour voir ses dossiers.`,r:"projects",s:`#view a[href="#project-${p.id}"]`},
+    d&&{h:"Les dossiers d’un projet",p:`Chaque carte est un dossier. Touchez-la pour l’ouvrir. Ici : « ${d.title} ».`,r:"project-"+p.id,s:`#view a[href="#${D}"]`},
+    d&&{h:"Lire le document",p:"Touchez un document de la liste : il s’affiche juste à côté, ou en dessous sur téléphone.",r:D,s:"#flist"},
+    d&&{h:"Donner votre avis",p:"Dans « Commentaires », écrivez votre remarque. Toute l’équipe la voit aussitôt, avec votre nom.",r:D,t:"comments",s:"#side",tab:1},
+    d&&{h:"Proposer un changement",p:`Dans « Corrections », indiquez la page, le problème et votre texte. ${lead?"Vous validez aussi celles des autres.":"La direction tranche et vous voyez sa décision."}`,r:D,t:"corrections",s:"#side",tab:1},
+    d&&ed&&{h:"Déposer un document",p:"Vous avez un dossier à partager ? Déposez ici votre PDF, Word, Excel ou une image. Toute l’équipe y a accès immédiatement.",r:D,s:"#dz"},
+    {h:lead?"Discuter et donner un ordre":"Discuter avec l’équipe",p:lead?"Écrivez votre message. Pour donner un ordre, choisissez la personne dans la liste : sa tâche se crée toute seule.":"Écrivez votre message ici. Quand vous recevez un ordre, touchez « Confirmer la réception ».",r:"chat-general",s:"#compose"},
+    {h:"Suivre les tâches",p:"Ce tableau montre qui fait quoi : à faire, en cours, à vérifier, terminé.",r:"board",s:"#view .h"},
+    {h:"C’est à vous",p:"Pour revoir cette visite, ouvrez le menu puis « Visite guidée ».",r:"home",end:1}
+  ].filter(Boolean);
+}
+function tourGo(i){
+  const st=tourL[i];if(!st)return tourEnd();tourI=i;$("rail").classList.remove("open");
+  if(st.t)tabs.dossier=st.t;
+  if(route()!==st.r)location.hash=st.r;else if(st.t)render();
+  $("tuN").textContent=`${i+1} sur ${tourL.length}`;$("tuH").textContent=st.h;$("tuP").textContent=st.p.replace(/« /g,"«\u00a0").replace(/ ([»?!:;])/g,"\u00a0$1");
+  $("tuB").hidden=!i;$("tuX").hidden=!!st.end;$("tuF").textContent=st.end?"Commencer":i?"Suivant":"Commencer la visite";
+  $("tour").dataset.fresh="1";clearInterval(tourT);tourT=setInterval(tourPlace,120);setTimeout(()=>{tourPlace();$("tuF").focus({preventScroll:true})},60);
+}
+function tourPlace(){
+  const st=tourL[tourI],o=$("tuO"),c=$("tuC"),W=innerWidth,H=innerHeight;let e=st.s&&document.querySelector(st.s);if(e&&st.tab)e=e.closest(".pane")||e;
+  if(!e||!e.getClientRects().length){o.style.cssText="left:50%;top:50%;width:0;height:0";c.style.top=Math.max(12,(H-c.offsetHeight)/2)+"px";c.style.left=Math.max(12,(W-c.offsetWidth)/2)+"px";return}
+  if($("tour").dataset.fresh){$("tour").dataset.fresh="";const m=$("main");if(m.contains(e)){const y=e.getBoundingClientRect().top-m.getBoundingClientRect().top;m.scrollTop+=y-24}}
+  const r=e.getBoundingClientRect(),cw=c.offsetWidth,ch=c.offsetHeight,g=8,x=Math.max(4,r.left-g),y=Math.max(4,r.top-g),w=Math.min(W-x-4,r.width+2*g);
+  let h=Math.min(r.height+2*g,H-y-4);const side=W>900&&(x>cw+30||W-x-w>cw+30);
+  if(!side)h=Math.min(h,H-ch-40);
+  o.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${Math.max(h,0)}px`;
+  if(side){c.style.left=(x>cw+30?x-cw-16:x+w+16)+"px";c.style.top=Math.max(12,Math.min(y,H-ch-12))+"px"}
+  else{c.style.left=Math.max(12,Math.min(x,W-cw-12))+"px";c.style.top=(y+h+ch+24<H?y+h+14:Math.max(12,y-ch-14))+"px"}
+}
+function tourStart(){if(tourOn||!meId)return;tourL=tourSteps();tourOn=true;$("tour").hidden=false;tourGo(0)}
+function tourEnd(){tourOn=false;clearInterval(tourT);$("tour").hidden=true;ls.set("gaic-tour",1);tabs.dossier="comments"}
+$("tuF").addEventListener("click",()=>tourI+1<tourL.length?tourGo(tourI+1):tourEnd());
+$("tuB").addEventListener("click",()=>tourGo(tourI-1));$("tuX").addEventListener("click",tourEnd);
+document.addEventListener("keydown",e=>{if(!tourOn)return;if(e.key==="Escape"){e.stopPropagation();tourEnd()}else if(e.key==="ArrowRight")$("tuF").click();else if(e.key==="ArrowLeft"&&tourI)tourGo(tourI-1);else if(e.key==="Tab"){const b=[...$("tuC").querySelectorAll("button")].filter(x=>!x.hidden),k=b.indexOf(document.activeElement);e.preventDefault();b[(k+(e.shiftKey?-1:1)+b.length)%b.length].focus()}},true);
+const tourAuto=setInterval(()=>{if(ls.get("gaic-tour"))return clearInterval(tourAuto);if(db&&S.projects.length&&!$("app").hidden&&!$("modal").classList.contains("on")){clearInterval(tourAuto);if(["home",""].includes(route()))tourStart()}},700);
 let inv="";
 function gate(mode,d){
   $("app").hidden=true;$("gate").hidden=false;const q=mode==="ask",n=mode==="join",j=n||q;["gNa","gFa"].forEach(i=>$(i).hidden=!q);$("gName").required=q;$("gSw").hidden=n;$("gQ").textContent=q?"Vous avez déjà un accès ?":"Première visite ?";$("gS").textContent=q?"Se connecter":"S’inscrire";
@@ -712,7 +763,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&db)tick()
 start();
 /* mise à jour automatique : même lien, la page se recharge seule quand le site a changé */
 let ver="";const sum=async()=>{const r=await fetch("/",{cache:"no-store"});if(!r.ok)return "";const b=await crypto.subtle.digest("SHA-256",await r.arrayBuffer());return [...new Uint8Array(b)].slice(0,8).join()};
-async function fresh(){if(document.hidden)return;try{const v=await sum();if(!v)return;if(!ver){ver=v;return}if(v!==ver&&$("gate").hidden&&!busy()&&!$("msgIn")?.value&&!$("modal").classList.contains("on")&&!$("rd").classList.contains("on"))location.reload()}catch(e){}}
+async function fresh(){if(document.hidden)return;try{const v=await sum();if(!v)return;if(!ver){ver=v;return}if(v!==ver&&$("gate").hidden&&!tourOn&&!busy()&&!$("msgIn")?.value&&!$("modal").classList.contains("on")&&!$("rd").classList.contains("on"))location.reload()}catch(e){}}
 fresh();setInterval(fresh,180000);document.addEventListener("visibilitychange",fresh);
 render();
 }
