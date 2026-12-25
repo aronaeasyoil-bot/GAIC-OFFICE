@@ -43,7 +43,50 @@ async function throttled(env, k) {
 const fail = (env, k) => env.DB.batch([env.DB.prepare("INSERT INTO tries(k,at) VALUES(?,?)").bind(k, Date.now()), env.DB.prepare("DELETE FROM tries WHERE at<?").bind(Date.now() - DAY)]);
 const write = (env, c, id, o, by) => env.DB.prepare("INSERT INTO docs(c,id,data,seq,by,at) VALUES(?1,?2,?3,(SELECT COALESCE(MAX(seq),0)+1 FROM docs),?4,?5) ON CONFLICT(c,id) DO UPDATE SET data=?3,seq=(SELECT COALESCE(MAX(seq),0)+1 FROM docs),by=?4,at=?5").bind(c, id, JSON.stringify(o), by, Date.now());
 
-async function put(env, u, c, o) {
+/* qui prévenir, et avec quel texte */
+const cut = (t, n = 140) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+async function announce(env, u, c, o, prev) {
+  const D = async (k, id) => { const r = await env.DB.prepare("SELECT data FROM docs WHERE c=? AND id=?").bind(k, String(id || "")).first(); return r ? JSON.parse(r.data) : {}; };
+  const who = (await D("members", u.seat)).label || "Un membre", dt = async id => (await D("dossiers", id)).title || "un dossier";
+  let to = null, t, b = "", l;
+  if (c === "comments" && !prev) { t = `${who} a commenté`; b = `${await dt(o.dossier)} : ${o.text}`; l = "dossier-" + o.dossier; }
+  else if (c === "corrections" && !prev) { t = `${who} propose une correction`; b = `${await dt(o.dossier)} : ${o.issue}`; l = "dossier-" + o.dossier; }
+  else if (c === "decisions") { const k = await D("corrections", o.cor); t = `${who} ${o.status === "accepted" ? "a accepté une correction" : "a laissé le texte tel quel"}`; b = k.issue; l = "dossier-" + k.dossier; }
+  else if (c === "messages" && !prev) { if (o.directive && o.to) to = [o.to]; t = o.directive ? `${who} ${o.to ? "vous donne un ordre" : "donne un ordre au bureau"}` : `${who} a écrit`; b = o.text; l = "chat-" + o.ch; }
+  else if (c === "tasks" && !prev && !o.id.startsWith("t-m")) { to = [o.assignee]; t = `${who} vous confie une tâche`; b = o.title; l = "board"; }
+  else if (c === "files" && (o.versions || []).length > (prev?.versions || []).length) { t = `${who} a déposé ${prev ? "une nouvelle version" : "un document"}`; b = o.name; l = "dossier-" + o.dossier; }
+  else if (c === "dossiers" && prev && prev.status !== o.status) { t = `${who} a changé l’état d’un dossier`; b = o.title; l = "dossier-" + o.id; }
+  else return;
+  const subs = (await env.DB.prepare("SELECT p.endpoint,p.seat FROM push p JOIN users x ON x.seat=p.seat WHERE x.off=0 AND p.seat<>?").bind(u.seat).all()).results.filter(x => !to || to.includes(x.seat));
+  if (!subs.length) return;
+  const now = Date.now();
+  await env.DB.batch([...new Set(subs.map(x => x.seat))].map(x => env.DB.prepare("INSERT INTO pushq(seat,title,body,url,at) VALUES(?,?,?,?,?)").bind(x, cut(t, 80), cut(b), "/#" + l, now)));
+  await Promise.all(subs.slice(0, 40).map(x => ring(env, x.endpoint)));
+}
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function vapid(env) {
+  let r = await env.DB.prepare("SELECT v FROM conf WHERE k='vapid'").first();
+  if (!r) {
+    const k = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    await env.DB.prepare("INSERT INTO conf(k,v) VALUES('vapid',?) ON CONFLICT(k) DO NOTHING").bind(JSON.stringify({ priv: await crypto.subtle.exportKey("jwk", k.privateKey), pub: b64(await crypto.subtle.exportKey("raw", k.publicKey)) })).run();
+    r = await env.DB.prepare("SELECT v FROM conf WHERE k='vapid'").first();
+  }
+  return JSON.parse(r.v);
+}
+/* le signal ne contient aucun texte : l’appareil vient lire la nouvelle avec sa propre session */
+async function ring(env, endpoint) {
+  try {
+    const v = await vapid(env), j = o => b64(enc.encode(JSON.stringify(o)));
+    const m = j({ typ: "JWT", alg: "ES256" }) + "." + j({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: "mailto:arona@gaic.ae" });
+    const k = await crypto.subtle.importKey("jwk", v.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    const sig = b64(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k, enc.encode(m)));
+    const r = await fetch(endpoint, { method: "POST", headers: { ttl: "86400", urgency: "high", authorization: `vapid t=${m}.${sig}, k=${v.pub}` } });
+    if (r.status === 404 || r.status === 410) await env.DB.prepare("DELETE FROM push WHERE endpoint=?").bind(endpoint).run();
+    else if (!r.ok) console.error("push", r.status, (await r.text()).slice(0, 200));
+  } catch (e) { console.error("push", e.message); }
+}
+
+async function put(env, u, c, o, ctx) {
   const id = String(o?.id || ""), lead = ["admin", "director"].includes(u.role);
   if (!/^[\w-]{1,80}$/.test(id)) return bad("identifiant invalide");
   if (u.role === "viewer") return bad("lecture seule", 403);
@@ -71,10 +114,11 @@ async function put(env, u, c, o) {
   } else return bad("inconnu");
   if (JSON.stringify(o).length > 4e5) return bad("contenu trop long", 413);
   await write(env, c, o.id, o, u.seat).run();
+  ctx?.waitUntil(announce(env, u, c, o, prev).catch(e => console.error(e.stack || e)));
   return J({ ok: 1 });
 }
 
-async function api(req, env, url) {
+async function api(req, env, url, ctx) {
   const p = url.pathname.slice(5), post = req.method === "POST";
   if (post && req.headers.get("x-gaic") !== "1") return bad("requête refusée", 403);
   const ip = req.headers.get("cf-connecting-ip") || "local";
@@ -103,7 +147,7 @@ async function api(req, env, url) {
     if (await env.DB.prepare("SELECT 1 FROM users WHERE email=? AND seat<>?").bind(e, r.seat).first()) return bad("Cet e-mail est déjà utilisé par un autre siège.");
     const salt = rnd(16), done = await env.DB.prepare("UPDATE users SET email=?,salt=?,pw=?,inv=NULL,invexp=NULL,off=0 WHERE seat=? AND inv=?").bind(e, salt, await hashPw(key, salt), r.seat, h).run();
     if (!done.meta.changes) return bad("Ce lien a déjà servi.", 409);
-    await env.DB.prepare("DELETE FROM sessions WHERE seat=?").bind(r.seat).run();
+    await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE seat=?").bind(r.seat), env.DB.prepare("DELETE FROM push WHERE seat=?").bind(r.seat)]);
     return J({ ok: 1 }, 200, await open(env, r.seat));
   }
   if (p === "register" && post) {
@@ -128,6 +172,7 @@ async function api(req, env, url) {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO users(seat,email,salt,pw,off) VALUES(?1,?2,?3,?4,0) ON CONFLICT(seat) DO UPDATE SET email=?2,salt=?3,pw=?4,inv=NULL,invexp=NULL").bind(s, e, salt, pw),
       env.DB.prepare("DELETE FROM sessions WHERE seat=?").bind(s),
+      env.DB.prepare("DELETE FROM push WHERE seat=?").bind(s),
       write(env, "members", s, o, s)
     ]);
     return J({ ok: 1 }, 200, await open(env, s));
@@ -144,14 +189,15 @@ async function api(req, env, url) {
   const u = await me(req, env);
   if (!u) return bad("connexion requise", 401);
   if (p === "sync" && post) {
-    const { since, view } = await req.json(), now = Date.now();
+    const { since, view, quiet } = await req.json(), now = Date.now();
     const rs = await env.DB.prepare("SELECT c,id,data,seq,by FROM docs WHERE seq>? ORDER BY seq LIMIT 1500").bind(+since || 0).all();
     const pr = (await env.DB.prepare("SELECT seat,view,at FROM presence").all()).results, mine = pr.find(x => x.seat === u.seat);
-    if (!mine || mine.view !== view || now - mine.at > 3e4) await env.DB.prepare("INSERT INTO presence(seat,view,at) VALUES(?1,?2,?3) ON CONFLICT(seat) DO UPDATE SET view=?2,at=?3").bind(u.seat, String(view || "").slice(0, 80), now).run();
+    if (!quiet && (!mine || mine.view !== view || now - mine.at > 3e4)) await env.DB.prepare("INSERT INTO presence(seat,view,at) VALUES(?1,?2,?3) ON CONFLICT(seat) DO UPDATE SET view=?2,at=?3").bind(u.seat, String(view || "").slice(0, 80), now).run();
     const joined = (await env.DB.prepare("SELECT seat FROM users WHERE pw IS NOT NULL AND off=0").all()).results.map(x => x.seat);
-    return J({ me: u.seat, role: u.role, joined, docs: rs.results.map(r => ({ c: r.c, by: r.by, seq: r.seq, d: JSON.parse(r.data) })), peers: pr.filter(x => x.seat !== u.seat && now - x.at < 7e4).map(x => ({ state: { member: x.seat, view: x.view } })) });
+    const sn = await env.DB.prepare("SELECT data FROM seen WHERE seat=?").bind(u.seat).first();
+    return J({ me: u.seat, role: u.role, joined, seen: sn ? JSON.parse(sn.data) : {}, docs: rs.results.map(r => ({ c: r.c, by: r.by, seq: r.seq, d: JSON.parse(r.data) })), peers: pr.filter(x => x.seat !== u.seat && now - x.at < 7e4).map(x => ({ state: { member: x.seat, view: x.view } })) });
   }
-  if (p === "put" && post) { const { c, o } = await req.json(); return put(env, u, c, o); }
+  if (p === "put" && post) { const { c, o } = await req.json(); return put(env, u, c, o, ctx); }
   if (p === "upload" && post) {
     if (u.role === "viewer") return bad("lecture seule", 403);
     const type = (req.headers.get("content-type") || "").split(";")[0];
@@ -161,6 +207,29 @@ async function api(req, env, url) {
     const id = rnd(16), name = decodeURIComponent(req.headers.get("x-name") || "document").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 120);
     await env.KV.put("f:" + id, b, { metadata: { type, name, by: u.seat, at: Date.now() } });
     return J({ id, url: "/f/" + id, sizeBytes: b.byteLength, contentType: type });
+  }
+  if (p === "seen" && post) {
+    const { k, at, all } = await req.json(), now = Date.now(), r = await env.DB.prepare("SELECT data FROM seen WHERE seat=?").bind(u.seat).first();
+    let d = r ? JSON.parse(r.data) : {};
+    if (all) d = { all: now };
+    else if (/^[\w-]{1,100}$/.test(k)) d[k] = Math.max(d[k] || 0, Math.min(+at || now, now));
+    const ks = Object.keys(d); if (ks.length > 400) ks.filter(x => x !== "all").sort((a, b) => d[a] - d[b]).slice(0, 100).forEach(x => delete d[x]);
+    await env.DB.prepare("INSERT INTO seen(seat,data) VALUES(?1,?2) ON CONFLICT(seat) DO UPDATE SET data=?2").bind(u.seat, JSON.stringify(d)).run();
+    return J({ seen: d });
+  }
+  if (p === "push" && post) {
+    const { endpoint, off } = await req.json();
+    if (endpoint === undefined) return J({ key: (await vapid(env)).pub });
+    let h = ""; try { const x = new URL(endpoint); h = x.protocol === "https:" && String(endpoint).length < 1000 ? x.hostname : ""; } catch { }
+    if (!/^(fcm\.googleapis\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[\w-]+\.notify\.windows\.com)$/.test(h)) return bad("Ce navigateur n’est pas pris en charge.");
+    if (off) await env.DB.prepare("DELETE FROM push WHERE endpoint=?").bind(endpoint).run();
+    else await env.DB.batch([env.DB.prepare("INSERT INTO push(endpoint,seat,at) VALUES(?1,?2,?3) ON CONFLICT(endpoint) DO UPDATE SET seat=?2,at=?3").bind(endpoint, u.seat, Date.now()), env.DB.prepare("DELETE FROM push WHERE seat=?1 AND endpoint NOT IN (SELECT endpoint FROM push WHERE seat=?1 ORDER BY at DESC LIMIT 8)").bind(u.seat)]);
+    return J({ ok: 1 });
+  }
+  if (p === "news" && post) {
+    const r = (await env.DB.prepare("SELECT id,title,body,url FROM pushq WHERE seat=? AND at>? ORDER BY id DESC LIMIT 4").bind(u.seat, Date.now() - DAY).all()).results;
+    await env.DB.prepare("DELETE FROM pushq WHERE seat=?").bind(u.seat).run();
+    return J({ news: r.reverse() });
   }
   if (p === "share" && post) {
     if (!["admin", "director"].includes(u.role)) return bad("réservé à la direction", 403);
@@ -178,7 +247,7 @@ async function api(req, env, url) {
     if (!await env.DB.prepare("SELECT 1 FROM docs WHERE c='members' AND id=?").bind(String(seat)).first()) return bad("siège inconnu", 404);
     if (off) {
       if (seat === u.seat) return bad("vous ne pouvez pas fermer votre propre accès", 403);
-      await env.DB.batch([env.DB.prepare("UPDATE users SET off=1,inv=NULL WHERE seat=?").bind(seat), env.DB.prepare("DELETE FROM sessions WHERE seat=?").bind(seat)]);
+      await env.DB.batch([env.DB.prepare("UPDATE users SET off=1,inv=NULL WHERE seat=?").bind(seat), env.DB.prepare("DELETE FROM push WHERE seat=?").bind(seat), env.DB.prepare("DELETE FROM sessions WHERE seat=?").bind(seat)]);
       return J({ ok: 1 });
     }
     const t = rnd(20);
@@ -208,18 +277,18 @@ async function page(env, name) {
   let body = r.ok ? await r.arrayBuffer() : null;
   const ext = name.split(".").pop();
   if (!body) return new Response("Page momentanément indisponible. Rechargez dans une minute.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
-  return new Response(body, { headers: { ...SEC, "content-type": MIME[ext], "content-security-policy": CSP, "cache-control": ext === "html" ? "no-store" : "public, max-age=3600" } });
+  return new Response(body, { headers: { ...SEC, "content-type": MIME[ext], "content-security-policy": CSP, "cache-control": ext === "html" || name === "sw.js" ? "no-store" : "public, max-age=3600" } });
 }
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), p = url.pathname;
     try {
-      if (p.startsWith("/api/")) return await api(req, env, url);
+      if (p.startsWith("/api/")) return await api(req, env, url, ctx);
       if (p.startsWith("/f/")) return await me(req, env) ? file(env, p.slice(3)) : bad("connexion requise", 401);
       if (p.startsWith("/pf/")) { const d = await shared(env, p.slice(4)); return d ? file(env, d.v.asset) : bad("Lien non disponible", 404); }
       if (p === "/") return page(env, "index.html");
       if (/^\/p\/[a-f0-9]{32}$/.test(p)) return page(env, "partenaire.html");
-      if (/^\/(lib\/[\w.]+\.js|icon\.png|app\.webmanifest)$/.test(p)) return page(env, p.slice(1));
+      if (/^\/(sw\.js|lib\/[\w.]+\.js|icon\.png|app\.webmanifest)$/.test(p)) return page(env, p.slice(1));
       return new Response("Page introuvable", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     } catch (e) { console.error(e.stack || e); return bad("Erreur du serveur, réessayez.", 500); }
   }
