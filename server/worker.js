@@ -174,9 +174,11 @@ async function api(req, env, url, ctx) {
     return J({ ok: 1 }, 200, await open(env, r.seat));
   }
   if (p === "register" && post) {
-    const { name, title, email, key, lang } = await req.json(), e = String(email || "").trim().toLowerCase(), n = String(name || "").replace(/\s+/g, " ").trim().slice(0, 80), k = "r:" + ip;
+    const { name, title, email, key, lang, g } = await req.json(), e = String(email || "").trim().toLowerCase(), n = String(name || "").replace(/\s+/g, " ").trim().slice(0, 80), k = "r:" + ip;
     const st = await env.DB.prepare("SELECT data FROM docs WHERE c='settings' AND id='signup'").first();
     if (st && JSON.parse(st.data).open === false) return bad("Les inscriptions sont fermées. Contactez le président.", 403);
+    const gl = await doc(env, "settings", "glink");
+    if (!gl || gl.code !== g) { await fail(env, ip); return bad("L’inscription se fait avec le lien du groupe. Demandez-le au président.", 403); }
     if (n.length < 3) return bad("Indiquez votre nom complet.");
     if (e.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || !/^[a-f0-9]{64}$/.test(key)) return bad("E-mail invalide.");
     if (await throttled(env, k)) return bad("Trop d’essais. Réessayez dans 15 minutes.", 429);
@@ -398,22 +400,42 @@ async function file(env, id) {
   return new Response(value, { headers: { ...SEC, "content-type": m.type, "cache-control": "private, max-age=3600", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; sandbox", "content-disposition": `${TYPES[m.type] ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(m.name)}` } });
 }
 const MIME = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8", png: "image/png", webmanifest: "application/manifest+json" };
-async function page(env, name) {
+async function page(env, name, open) {
   const r = await fetch(env.SRC + name, { cf: { cacheTtl: 60, cacheEverything: true } });
   let body = r.ok ? await r.arrayBuffer() : null;
   const ext = name.split(".").pop();
   if (!body) return new Response("Page momentanément indisponible. Rechargez dans une minute.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
-  return new Response(body, { headers: { ...SEC, "content-type": MIME[ext], "content-security-policy": CSP, "cache-control": ext === "html" || name === "sw.js" ? "no-store" : "public, max-age=3600" } });
+  return new Response(body, { headers: { ...SEC, ...(open ? { "x-robots-tag": "index, follow" } : {}), "content-type": MIME[ext], "content-security-policy": CSP, "cache-control": ext === "html" || name === "sw.js" ? "no-store" : "public, max-age=3600" } });
+}
+// fichiers lus par les moteurs de recherche ; les documents et l’API restent hors index
+function seo(p, o, l) {
+  if (p === "/robots.txt") return new Response(`User-agent: *\nAllow: /\nDisallow: /f/\nDisallow: /pf/\nSitemap: ${o}/sitemap.xml\n`, { headers: { "content-type": "text/plain; charset=utf-8" } });
+  if (p === "/sitemap.xml") return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${l.map(x => `<url><loc>${o + x}</loc></url>`).join("")}</urlset>\n`, { headers: { "content-type": "application/xml; charset=utf-8" } });
+  return null;
+}
+// vitrine publique du Club : fichiers du dossier vitrine/ du depot
+async function showClub(q, u) {
+  const R = "https://raw.githubusercontent.com/aronaeasyoil-bot/GAIC-OFFICE/main/vitrine/";
+  if (q.method !== "GET" && q.method !== "HEAD") return new Response("", { status: 405 });
+  const s = seo(u.pathname, "https://investors-club.gaic.ae", ["/"]); if (s) return s;
+  const p = u.pathname, img = /^\/img\/[a-z0-9]+\.webp$/.test(p), f = p === "/" ? "index.html" : p === "/apercu.jpg" || img ? p.slice(1) : null;
+  if (!f) return Response.redirect(u.origin + "/", 302);
+  const h = f === "index.html", r = await fetch(R + f + (h ? "?t=" + Math.floor(Date.now() / 20000) : ""), { cf: { cacheTtl: img ? 3600 : h ? 20 : 60, cacheEverything: true } });
+  if (!r.ok) return new Response("The page is being updated. Please try again in a minute.", { status: 503, headers: { "retry-after": "60" } });
+  return new Response(r.body, { headers: { "content-type": h ? "text/html; charset=utf-8" : img ? "image/webp" : "image/jpeg", "cache-control": h ? "no-store" : "public, max-age=" + (img ? 3600 : 60), "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "strict-transport-security": "max-age=31536000", "x-frame-options": "DENY" } });
 }
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), p = url.pathname;
     try {
+      if (url.hostname === "investors-club.gaic.ae") return await showClub(req, url);
+      const pub = url.hostname === "office.gaic.ae", s = pub && seo(p, "https://office.gaic.ae", ["/", "/club"]);
+      if (s) return s;
       if (p.startsWith("/api/")) return await api(req, env, url, ctx);
       if (p.startsWith("/f/")) { const u = await me(req, env), id = p.slice(3); if (!u) return bad("connexion requise", 401); if (u.role === "investor" && !(await clubFiles(env)).some(f => f.versions.at(-1).asset === id)) return bad("introuvable", 404); if (u.role !== "investor" && !await mayRead(env, u, id)) return bad("introuvable", 404); return file(env, id); }
       if (p.startsWith("/pf/")) { const d = await shared(env, p.slice(4)); return d ? file(env, d.v.asset) : bad("Lien non disponible", 404); }
-      if (p === "/") return page(env, "index.html");
-      if (p === "/club" || p === "/club/") return page(env, "club.html");
+      if (p === "/") return page(env, "index.html", pub);
+      if (p === "/club" || p === "/club/") return page(env, "club.html", pub);
       if (/^\/p\/[a-f0-9]{32}$/.test(p)) return page(env, "partenaire.html");
       if (/^\/(sw\.js|lib\/[\w.]+\.js|icon\.png|app\.webmanifest)$/.test(p)) return page(env, p.slice(1));
       return new Response("Page introuvable", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
