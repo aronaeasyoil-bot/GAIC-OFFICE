@@ -415,14 +415,26 @@ function seo(p, o, l) {
 }
 // vitrine publique du Club : fichiers du dossier vitrine/ du depot
 async function showClub(q, u) {
-  const R = "https://raw.githubusercontent.com/aronaeasyoil-bot/GAIC-OFFICE/main/vitrine/";
+  const R = "https://raw.githubusercontent.com/aronaeasyoil-bot/GAIC-OFFICE/main/site/", p = u.pathname;
+  const go = (l, s = 301) => new Response(null, { status: s, headers: { location: u.origin + l } });
+  const H = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "strict-transport-security": "max-age=31536000", "x-frame-options": "DENY" };
   if (q.method !== "GET" && q.method !== "HEAD") return new Response("", { status: 405 });
-  const s = seo(u.pathname, "https://investors-club.gaic.ae", ["/"]); if (s) return s;
-  const p = u.pathname, img = /^\/img\/[a-z0-9]+\.webp$/.test(p), f = p === "/" ? "index.html" : p === "/apercu.jpg" || img ? p.slice(1) : null;
-  if (!f) return Response.redirect(u.origin + "/", 302);
-  const h = f === "index.html", r = await fetch(R + f + (h ? "?t=" + Math.floor(Date.now() / 20000) : ""), { cf: { cacheTtl: img ? 3600 : h ? 20 : 60, cacheEverything: true } });
+  /* fichiers : leur nom change avec leur contenu, ils se gardent longtemps */
+  const a = /^\/(?:(?:a|img)\/[\w-]+\.(css|js|webp|woff2)|apercu\.(jpg)|robots\.(txt)|sitemap\.(xml))$/.exec(p);
+  if (a) {
+    const e = a[1] || a[2] || a[3] || a[4], ttl = a[1] ? 31536000 : 300;
+    const r = await fetch(R + p.slice(1), { cf: { cacheTtlByStatus: { "200-299": a[1] ? 86400 : 60, "400-599": 0 }, cacheEverything: true } });
+    if (!r.ok) return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+    return new Response(r.body, { headers: { ...H, "content-type": { css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", webp: "image/webp", woff2: "font/woff2", jpg: "image/jpeg", txt: "text/plain; charset=utf-8", xml: "application/xml; charset=utf-8" }[e], "cache-control": "public, max-age=" + ttl + (a[1] ? ", immutable" : "") } });
+  }
+  if (p === "/" && u.searchParams.has("fr")) return go("/fr/", 302);
+  if (p === "/fr") return go("/fr/");
+  if (/^\/(fr\/)?[a-z-]+\/$/.test(p) && p !== "/fr/") return go(p.slice(0, -1));
+  const m = /^\/(fr\/)?([a-z-]*)$/.exec(p), fr = p.startsWith("/fr/") ? "fr/" : "", get = f => fetch(R + f + "?t=" + Math.floor(Date.now() / 20000), { cf: { cacheTtlByStatus: { "200-299": 20, "400-599": 0 }, cacheEverything: true } });
+  let s = 200, r = m && m[2] !== "404" ? await get(fr + (m[2] || "index") + ".html") : null;
+  if (!r || r.status === 404) { s = 404; r = await get(fr + "404.html"); }
   if (!r.ok) return new Response("The page is being updated. Please try again in a minute.", { status: 503, headers: { "retry-after": "60" } });
-  return new Response(r.body, { headers: { "content-type": h ? "text/html; charset=utf-8" : img ? "image/webp" : "image/jpeg", "cache-control": h ? "no-store" : "public, max-age=" + (img ? 3600 : 60), "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "strict-transport-security": "max-age=31536000", "x-frame-options": "DENY" } });
+  return new Response(r.body, { status: s, headers: { ...H, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 export default {
   async fetch(req, env, ctx) {
