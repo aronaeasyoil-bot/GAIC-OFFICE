@@ -12,7 +12,7 @@
 <meta property="og:image:width" content="1000">
 <meta property="og:image:height" content="1000">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="GAIC Office, the secure workspace of the Gulf Africa Investment Chamber (GAIC), Abu Dhabi. Member sign-in. Bureau en ligne de la chambre, réservé à ses membres."><link rel="canonical" href="https://office.gaic.ae/">
 <meta name="theme-color" content="#0a1d3c"><script>try{document.documentElement.dataset.th=localStorage.getItem("gaic-th")||"";}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GAIC Office">
@@ -290,7 +290,7 @@ a.card:hover{border-color:var(--acc);transform:translateY(-1px)}
 {
 /* ---------- langue : chaque membre a la sienne ---------- */
 const LS0=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
-if(/[?&]en\b/.test(location.search)){LS0("gaic-lg","en");history.replaceState(null,"",location.pathname+location.hash)}
+if(/[?&]en\b/.test(location.search)){LS0("gaic-lg","en");history.replaceState(null,"",location.pathname+location.search.replace(/([?&])en\b&?/,"$1").replace(/[?&]$/,"")+location.hash)}
 const LG=LS0("gaic-lg")||(LS0("gaic-in")||/^fr/i.test(navigator.language)?"fr":"en"),EN=LG==="en",LOC=EN?"en-GB":"fr-FR";document.documentElement.lang=LG;
 const CT=new Map(),WANT=new Set(),BUSY=new Set(),MISS=window.__miss=new Set();
 const nrm=s=>s.replace(/[\u00a0\u202f]/g," ").replace(/\s+/g," ").trim();
@@ -808,7 +808,7 @@ function loadJs(src){return new Promise((ok,ko)=>{const s=document.createElement
 /* team, activity, partner */
 const signOpen=()=>S.settings.find(x=>x.id==="signup")?.open!==false;
 function vTeam(){
-  return `<div class="h"><div><h1>Équipe</h1><p>Chacun entre avec son e-mail et son mot de passe. Personne ne peut écrire au nom d’un autre.</p></div>${isOwner?'<div class="row"><button class="btn gh" data-a="signup">'+(signOpen()?"Fermer les inscriptions":"Ouvrir les inscriptions")+'</button><label class="btn gh" style="cursor:pointer">Mettre le logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-a="logo"></label><button class="btn acc" data-a="newSeat">Ajouter un membre</button></div>':""}</div>
+  return `<div class="h"><div><h1>Équipe</h1><p>Chacun entre avec son e-mail et son mot de passe. Personne ne peut écrire au nom d’un autre.</p></div>${isOwner?'<div class="row"><button class="btn gh" data-a="signup">'+(signOpen()?"Fermer les inscriptions":"Ouvrir les inscriptions")+'</button><label class="btn gh" style="cursor:pointer">Mettre le logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-a="logo"></label><button class="btn acc" data-a="newSeat">Ajouter un membre</button></div>':""}</div>${isOwner&&S.settings.find(x=>x.id==="glink")?`<div class="card"><p>Lien du groupe : lui seul permet de s’inscrire. À partager uniquement avec l’équipe.</p><p class="notr" style="overflow-wrap:anywhere;user-select:all;font-weight:600;margin-top:6px">https://office.gaic.ae/?g=${esc(S.settings.find(x=>x.id==="glink").code)}</p></div>`:""}
   <div class="grid">${S.members.map(m=>{const open=S.tasks.filter(t=>t.assignee===m.id&&t.status!=="done").length,on=peers.some(p=>p.state?.member===m.id),inn=joined.includes(m.id);return `<div class="card"><div class="row">${av(m.id,48)}<div style="flex:1"><h3 style="font-size:17px">${esc(nm(m.id))}${m.id===meId?' <span class="meta">(vous)</span>':""}</h3><div class="meta">${esc(m.title||"")}</div><a class="meta" style="color:var(--lk);font-weight:600" href="#bureau${m.id===meId?"":"-"+esc(m.id)}">Voir son bureau</a></div>${on?tag("done","En ligne"):inn?"":tag("draft","Pas encore entré")}</div><div class="row meta" style="margin-top:14px;justify-content:space-between"><span>${open} tâche${open>1?"s":""} ouverte${open>1?"s":""}</span>${isOwner&&m.id!==meId?`<select class="in" style="width:auto;min-height:38px;padding:3px 8px;font-size:14px" data-a="role" data-id="${esc(m.id)}" aria-label="Droits">${Object.keys(ROLES).map(r=>`<option value="${r}"${m.role===r?" selected":""}>${ROLES[r]}</option>`).join("")}</select>`:`<span>${ROLES[m.role]||"Membre"}</span>`}</div>${isOwner?`<div class="row" style="margin-top:12px"><button class="btn sm ${inn?"gh":"acc"}" data-a="invite" data-id="${esc(m.id)}">${inn?"Nouveau mot de passe":"Lien d’invitation"}</button><button class="btn sm gh" data-a="editSeat" data-id="${esc(m.id)}">Modifier</button>${inn&&m.id!==meId?`<button class="btn sm gh" data-a="offSeat" data-id="${esc(m.id)}">Fermer l’accès</button>`:""}</div>`:""}</div>`}).join("")}</div>`}
 function vActivity(){return `<div class="h"><div><h1>Toute l’activité</h1><p>Qui a fait quoi, et quand.</p></div></div><div class="card">${[...S.activity].sort((a,b)=>b.at-a.at).slice(0,200).map(actRow).join("")||'<p class="empty">Rien pour le moment.</p>'}</div>`}
 function vPartner(pid){
@@ -945,7 +945,7 @@ async function tick(quiet){
     else LS.forEach(([p,f])=>{const a=p.split("/");if(ch.has(a[0]==="signed"?a[2]:a[0]))f(snapOf(p))});
     if(roleWas!==isOwner||jw!==joined.join())schedule();peersBar();here();if(ch.size)pops();if(JSON.stringify(seenAt)!==s0)schedule()}
     $("conn").textContent="En direct avec le bureau";
-  }catch(e){if(e.status===403&&e.message==="club"){location.replace("/club");return}if(e.status===401)gate(ls.get("gaic-in")?"login":"ask");else $("conn").textContent="Hors ligne, nouvel essai…"}
+  }catch(e){if(e.status===403&&e.message==="club"){location.replace("/club");return}if(e.status===401)gate(GK&&!ls.get("gaic-in")?"ask":"login");else $("conn").textContent="Hors ligne, nouvel essai…"}
   busySync=false;if(again){again=false;tick()}
 }
 function onSnap(c,s){
@@ -1009,8 +1009,10 @@ $("tuB").addEventListener("click",()=>tourGo(tourI-1));$("tuX").addEventListener
 document.addEventListener("keydown",e=>{if(!tourOn)return;if(e.key==="Escape"){e.stopPropagation();tourEnd()}else if(e.key==="ArrowRight")$("tuF").click();else if(e.key==="ArrowLeft"&&tourI)tourGo(tourI-1);else if(e.key==="Tab"){const b=[...$("tuC").querySelectorAll("button")].filter(x=>!x.hidden),k=b.indexOf(document.activeElement);e.preventDefault();b[(k+(e.shiftKey?-1:1)+b.length)%b.length].focus()}},true);
 const tourAuto=setInterval(()=>{if(ls.get("gaic-tour3"))return clearInterval(tourAuto);if(db&&S.projects.length&&!$("app").hidden&&!$("modal").classList.contains("on")){clearInterval(tourAuto);if(["home",""].includes(route()))tourStart()}},700);
 let inv="";
+/* clé du lien de groupe : sans elle, la page publique ne propose que la connexion */
+const GK=(()=>{const m=/[?&]g=([a-f0-9]{16})\b/.exec(location.search);if(m){ls.set("gaic-g",m[1]);history.replaceState(null,"",location.pathname+location.hash)}return m?m[1]:ls.get("gaic-g")||""})();
 function gate(mode,d){
-  $("app").hidden=true;$("gate").hidden=false;const q=mode==="ask",n=mode==="join",j=n||q;["gNa","gFa"].forEach(i=>$(i).hidden=!q);$("gName").required=q;$("gSw").hidden=n;$("gQ").textContent=q?"Vous avez déjà un accès ?":"Première visite ?";$("gS").textContent=q?"Se connecter":"S’inscrire";
+  $("app").hidden=true;$("gate").hidden=false;const q=mode==="ask",n=mode==="join",j=n||q;["gNa","gFa"].forEach(i=>$(i).hidden=!q);$("gName").required=q;$("gSw").hidden=n||!GK;$("gQ").textContent=q?"Vous avez déjà un accès ?":"Première visite ?";$("gS").textContent=q?"Se connecter":"S’inscrire";
   $("gT").textContent=n?`Bienvenue, ${d.name}`:q?"S’inscrire":"Entrer dans le bureau";$("gP").textContent=q?"Vous entrez dans le bureau juste après.":n?`${d.title?d.title+". ":""}Choisissez votre e-mail et votre mot de passe.`:"Réservé aux membres du bureau.";
   $("gB").textContent=q?"S’inscrire et entrer":n?"Créer mon accès":"Entrer";$("gPw").autocomplete=j?"new-password":"current-password";$("gPw").minLength=j?10:1;$("gH").hidden=!j;$("gE").textContent="";if(d?.email)$("gMail").value=d.email;$("gForm").dataset.m=mode;
 }
@@ -1018,7 +1020,7 @@ $("gLg").textContent=EN?"Français":"English";$("gLg").addEventListener("click",
 $("gS").addEventListener("click",()=>gate($("gForm").dataset.m==="ask"?"login":"ask"));
 $("gForm").addEventListener("submit",async e=>{
   e.preventDefault();const b=$("gB"),m=$("gMail").value,md=$("gForm").dataset.m,j=md==="join",t=b.textContent;b.disabled=true;b.textContent="Un instant…";$("gE").textContent="";
-  try{const key=await keyOf(m,$("gPw").value);await call(j?"join":md==="ask"?"register":"login",j?{token:inv,email:m,key}:md==="ask"?{name:$("gName").value,title:$("gFn").value,email:m,key,lang:LG}:{email:m,key});$("gPw").value="";if(j)history.replaceState(null,"","/");await tick()}catch(err){$("gE").textContent=err.message}
+  try{const key=await keyOf(m,$("gPw").value);await call(j?"join":md==="ask"?"register":"login",j?{token:inv,email:m,key}:md==="ask"?{name:$("gName").value,title:$("gFn").value,email:m,key,lang:LG,g:GK}:{email:m,key});$("gPw").value="";if(j)history.replaceState(null,"","/");await tick()}catch(err){$("gE").textContent=err.message}
   b.disabled=false;b.textContent=t;
 });
 const invited=()=>/^#invitation-([a-f0-9]{40})$/.exec(location.hash)?.[1];
