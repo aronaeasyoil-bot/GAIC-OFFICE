@@ -538,7 +538,7 @@ function fillSide(keep){
 function showReply(){const b=$("rTo");if(!b)return;const c=replyTo&&S.comments.find(x=>x.id===replyTo);b.innerHTML=c?`<div class="cq" style="display:flex;gap:10px"><span style="flex:1">Réponse à ${esc(nm(c.by))} : ${esc(cutT(c.text,80))}</span><button type="button" class="lk" data-a="noreply">Annuler</button></div>`:""}
 
 /* ---------- deux espaces : la Chambre et le Club ---------- */
-const SP={chamber:{n:"Chambre de commerce",f:"Gulf Africa Investment Chamber",r:"chambre"},club:{n:"Investor Club",f:"Gulf Africa Investor Club",r:"club"}};
+const SP={chamber:{n:"Chambre de commerce",f:"Gulf Africa Investment Chamber",r:"chambre"},club:{n:"Investor Club",f:"Gulf–Africa Investors Club",r:"club"}};
 const spOf=o=>o?.space==="club"?"club":"chamber",spP=id=>id==="club"?"club":spOf(proj(id)),spD=id=>spP(dos(id)?.project);
 const inSp=s=>S.projects.filter(p=>spOf(p)===s);
 const isLead=(id,s)=>{const m=mem(id);return ["admin","director"].includes(m?.role)||s==="club"&&m?.lead==="club"};
@@ -967,7 +967,7 @@ function tourSteps(){
   return [
     {h:`Bienvenue, ${nm(meId)}`,p:"GAIC Office fonctionne comme un vrai bureau : des espaces, des classeurs, des dossiers, et un bureau pour chacun. Rien n’est modifié pendant la visite.",r:"home"},
     ed&&{h:"Le comptoir",p:"Déposer un document, écrire, noter, donner un ordre, ouvrir un dossier, fixer un rendez-vous : tout part d’ici.",r:"home",s:"#qa"},
-    {h:"Deux espaces",p:"La Chambre de commerce et le Gulf Africa Investor Club. Chacun a ses propres classeurs.",r:"home",s:"#pors"},
+    {h:"Deux espaces",p:"La Chambre de commerce et le Gulf–Africa Investors Club. Chacun a ses propres classeurs.",r:"home",s:"#pors"},
     {h:"Les salles du siège",p:"Réunions, Data Room, partenariats, tableau de pilotage : chaque salle a sa fonction.",r:"home",s:"#rms"},
     {h:"Les bureaux",p:"Chaque membre a son bureau. Touchez un nom pour lui écrire ou lui déposer un document.",r:"home",s:"#dks"},
     {h:"La cloche",p:"Le chiffre indique ce que vous n’avez pas encore lu. Touchez-la pour tout retrouver.",r:"home",s:'a.ib[href="#inbox"]'},
